@@ -1480,4 +1480,4 @@ app = create_app()
 
 if __name__ == "__main__":
     # For dev; production should use a WSGI server
-    app.run(debug=True, host="127.0.0.1", port=5001)  # nosec B104
+    app.run(debug=True, host="127.0.0.1", port=5002)  # nosec B104
