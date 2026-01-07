@@ -30,3 +30,6 @@ out/
 __pycache__/
 *.log
 .coverage
+
+# Also keep local env private
+.env

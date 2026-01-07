@@ -1,0 +1,641 @@
+{% extends "base.html" %}
+
+{% block title %}Personal Finance — Dashboard{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+
+{% block head_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root{
+    --dash-cyan:#0891b2;
+    --dash-cyan-600:#06b6d4;
+  }
+
+  .hero h1{font-size:34px;margin:0 0 6px;font-weight:800;}
+  .hero p{color:var(--muted);margin:0;}
+  .hero-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .input{height:var(--control-h);border-radius:12px;border:1px solid var(--border);background:#fff;padding:0 10px}
+  .select-compact{width:108px;min-width:108px;padding-right:18px}
+
+  /* KPI hero (bigger) */
+  .kpi-hero{
+    background:linear-gradient(135deg,var(--dash-cyan),var(--dash-cyan-600));
+    color:#fff;border-radius:16px;padding:22px;
+    border:1px solid rgba(255,255,255,.15);box-shadow:var(--shadow);
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+  }
+  .kpi-left .label{font-weight:700;opacity:.95;}
+  .kpi-left .stats3{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .kpi-left .stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:14px}
+  .kpi-left .cap{font-size:12.5px;opacity:.9;font-weight:700}
+  .kpi-left .num{font-size:34px;font-weight:900;margin-top:6px;letter-spacing:.2px}
+  .kpi-ic{width:64px;height:64px;border-radius:16px;background:rgba(6,182,212,.18);display:grid;place-items:center;font-size:26px}
+
+  .card > * + *{margin-top:12px;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:960px){ .grid-2{grid-template-columns:1fr;} }
+
+  .empty{color:var(--muted);}
+  .pill{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--muted);background:var(--surface-2);margin-left:8px;}
+
+  /* Top 4 tiles */
+  .top4-row{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:22px; }
+  @media(max-width:1100px){ .top4-row{ grid-template-columns:repeat(2,1fr); } }
+  @media(max-width:640px){ .top4-row{ grid-template-columns:1fr; } }
+  .mini-kpi{
+    background:#fff; border:1px solid var(--border); border-radius:16px;
+    box-shadow:var(--shadow); padding:18px; min-height:132px;
+    display:flex; flex-direction:column; justify-content:space-between;
+  }
+  .mini-kpi .head{ display:flex; align-items:center; gap:10px; min-height:34px; }
+  .mini-kpi .dot{ width:10px; height:10px; border-radius:50%; background:var(--dash-cyan); box-shadow:0 0 0 3px rgba(6,182,212,.18); }
+  .mini-kpi .title{ font-weight:800; letter-spacing:.1px; }
+  .mini-kpi .amt{ display:flex; justify-content:flex-end; font-weight:900; font-size:22px; }
+
+  /* Modal (overlay) */
+  .modal-backdrop{
+    position:fixed;
+    inset:0;
+    display:none;                       /* hidden by default */
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    background:rgba(15,23,42,.45);
+    backdrop-filter:blur(2px);
+    z-index:1000;
+  }
+  .modal-backdrop.open{ display:flex; }  /* shown when .open is added */
+
+  .modal{
+    width:min(920px,96vw);
+    max-height:85vh;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:12px;
+    box-shadow:var(--shadow);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  .modal header{
+    height:56px; min-height:56px;
+    padding:12px;
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+    background:#fff;
+  }
+  .modal .body{
+    flex:1 1 auto;
+    overflow:auto;
+    max-height:calc(85vh - 56px - 88px);
+    padding:12px;
+    background:#fff;
+  }
+  .modal footer{
+    padding:20px 12px 12px;
+    border-top:1px solid var(--border);
+    background:#fff;
+    min-height:88px;
+  }
+
+  /* Clickable page cards (no color changes) */
+  a.card.link-card{
+    display:block;
+    color:inherit;
+    text-decoration:none;
+    cursor:pointer;
+  }
+  a.card.link-card:focus{
+    outline:2px solid var(--border);
+    outline-offset:2px;
+  }
+
+    /* Recent list (used by Income card) */
+  .recent-list{ display:grid; gap:10px; }
+  .recent-row{
+    display:grid;
+    grid-template-columns:110px 1fr auto;
+    gap:12px;
+    align-items:center;
+    padding:10px 12px;
+    border:1px solid var(--border);
+    border-radius:12px;
+    background:var(--surface-2);
+  }
+  .recent-row .date{ font-variant-numeric:tabular-nums; color:var(--muted); font-weight:700; }
+  .recent-row .name{ font-weight:800; }
+  .recent-row .meta{ display:flex; align-items:center; gap:8px; justify-content:flex-end; white-space:nowrap; }
+  .recent-row .src{
+    font-size:12.5px;
+    color:var(--muted);
+    border:1px solid var(--border);
+    background:#fff;
+    border-radius:999px;
+    padding:4px 8px;
+  }
+  .recent-row .amt{ font-weight:900; }
+  @media(max-width:640px){
+    .recent-row{ grid-template-columns:1fr; }
+    .recent-row .meta{ justify-content:flex-start; }
+  }
+
+  /* Top 3 tiles (for repeated transactions) */
+  .top3-row{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; }
+  @media(max-width:1100px){ .top3-row{ grid-template-columns:repeat(2,1fr); } }
+  @media(max-width:640px){ .top3-row{ grid-template-columns:1fr; } }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero" style="margin:8px 0 14px;">
+  <div class="hero-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p>Here’s your financial overview</p>
+    </div>
+    <div class="actions">
+      <select id="selYM" class="input select-compact" aria-label="Select month"></select>
+    </div>
+  </div>
+</section>
+
+<section class="kpi-hero card" aria-label="Income, expenses, remaining for selected month">
+  <div class="kpi-left">
+    <div class="label">Overview — <span id="kpiMonth">—</span></div>
+    <div class="stats3">
+      <div class="stat"><div class="cap">Income</div><div class="num" id="kpiIncome">KD 0.000</div></div>
+      <div class="stat"><div class="cap">Expenses</div><div class="num" id="kpiExpenses">KD 0.000</div></div>
+      <div class="stat"><div class="cap">Remaining</div><div class="num" id="kpiRemaining">KD 0.000</div></div>
+    </div>
+  </div>
+  <div class="kpi-ic" aria-hidden="true">📊</div>
+</section>
+
+<div class="grid-2" style="margin-top:14px;">
+  <section class="card">
+    <h2>Income vs Expenses over Time</h2>
+    <div id="trend-empty" class="empty" hidden>No data yet.</div>
+    <canvas id="trendChart" height="280" aria-label="Income vs Expenses by month (last 12)" role="img"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>Expenses by Category</h2>
+    <div id="cat-empty" class="empty" hidden>No data for this month.</div>
+    <canvas id="catChart" height="280" aria-label="Monthly expenses by category (selected month)" role="img"></canvas>
+  </section>
+</div>
+
+<!-- Top 4: wrapped in a card with a short caption -->
+<a class="card link-card" href="{{ url_for('expenses') }}" style="margin-top:14px;" aria-label="Open Expenses">
+  <h2>Expenses</h2>
+  <p class="muted" id="top4Caption">Top four categories for —.</p>
+  <div class="top4-row" id="dashTop4" aria-label="Top spending categories this month"></div>
+</a>
+
+<a class="card link-card" href="{{ url_for('income') }}" style="margin-top:14px;" aria-label="Open Income">
+  <h2>Income</h2>
+  <p class="muted" id="incRecentCaption">Latest income transactions for —.</p>
+  <div class="recent-list" id="dashIncomeRecent" aria-label="Recent income transactions"></div>
+</a>
+
+<a class="card link-card" href="{{ url_for('budget') }}" style="margin-top:14px;" aria-label="Open Budget">
+  <h2>Budget</h2>
+  <p class="muted" id="bgtTopCaption">Top budget usage for —.</p>
+  <div class="top4-row" id="dashBgtTop4" aria-label="Top budget usage categories"></div>
+</a>
+
+<a class="card link-card" href="{{ url_for('transactions') }}" style="margin-top:14px;" aria-label="Open Transactions">
+  <h2>Most Repeated</h2>
+  <p class="muted" id="repCaption">Top three repeated transactions —.</p>
+  <div class="top3-row" id="dashRepeatedTop3" aria-label="Top repeated transactions"></div>
+</a>
+
+<!-- Category transactions modal (unchanged) -->
+<div class="modal-backdrop" id="catBackdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="catTitle">
+    <header><h3 id="catTitle" style="margin:0">Category</h3><button id="catClose" class="btn ghost">Close</button></header>
+    <div class="body">
+      <div class="pill" id="catMeta">—</div>
+      <div class="table-wrap" style="margin-top:10px;">
+        <table><thead><tr><th>Date</th><th>Description</th><th class="right">Amount (KD)</th></tr></thead><tbody id="catTbody"></tbody></table>
+      </div>
+      <div id="catErr" class="err" style="display:none; color:#ef4444; margin-top:8px;"></div>
+    </div>
+    <footer>
+      <div class="muted" id="catHint">Showing 20 at a time.</div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <span class="pill" id="catCount">0 shown</span>
+        <button id="catMore" class="btn ghost">More</button>
+      </div>
+    </footer>
+  </div>
+</div>
+{% endblock %}
+
+{% block body_scripts %}
+<script>
+(function(){
+  const $ = (id)=>document.getElementById(id);
+  const esc = (s)=>String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
+  const fmt = (n)=>(Number(n)||0).toFixed(3);
+  const ymKey = (d)=> `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  const firstOfMonth = (ym)=> new Date(Number(ym.slice(0,4)), Number(ym.slice(5))-1, 1);
+  const prevMonth = (ym)=> ymKey(new Date(firstOfMonth(ym).setMonth(firstOfMonth(ym).getMonth()-1)));
+  const isIncome = (cat)=> /^income(?::|$)/i.test(String(cat||'').trim());
+  const labelForYM = (ym) => (ym === ymKey(new Date()) ? 'This Month' : ym);
+  const labelForYM2 = (ym) => (ym === ymKey(new Date()) ? 'this month' : ym);
+
+
+  let all=[], months=[], activeYM='', catChart=null, trendChart=null;
+
+  async function loadAll(){
+    const res = await fetch('/api/transactions', {headers:{Accept:'application/json'}});
+    if(!res.ok) throw new Error('Failed to load');
+    all = await res.json();
+  }
+
+  function monthsFromTxns(){
+    const set = new Set();
+    for(const t of all){ const ym=(t.date||'').slice(0,7); if(ym) set.add(ym); }
+    const keys = Array.from(set).sort();
+    months = keys.slice().reverse();
+    const sel = $('selYM');
+    sel.innerHTML = months.map(m=>`<option value="${m}">${m}</option>`).join('');
+    const cur = ymKey(new Date());
+    activeYM = months.includes(cur) ? cur : (months[0] || '');
+    sel.value = activeYM;
+  }
+
+  function totalsForMonth(ym){
+    let inc=0, exp=0;
+    for(const t of all){
+      if((t.date||'').slice(0,7)!==ym) continue;
+      const v = +t.amount_kd || 0;
+      if(isIncome(t.category)) inc += v; else exp += v;
+    }
+    return { inc, exp, remaining: inc-exp };
+  }
+
+  function drawHero(){
+    const { inc, exp, remaining } = totalsForMonth(activeYM);
+    $('kpiMonth').textContent = labelForYM(activeYM);
+    $('kpiIncome').textContent = `KD ${fmt(inc)}`;
+    $('kpiExpenses').textContent = `KD ${fmt(exp)}`;
+    $('kpiRemaining').textContent = `KD ${fmt(Math.max(remaining,0))}`;
+  }
+
+  function destroy(c){ if(c && c.destroy){ try{ c.destroy(); }catch{} } }
+
+  function drawDonut(){
+    const byCat={};
+    for(const t of all){
+      if((t.date||'').slice(0,7)!==activeYM) continue;
+      if(isIncome(t.category)) continue;
+      const k=t.category||'Uncategorized';
+      byCat[k]=(byCat[k]||0)+(Number(t.amount_kd)||0);
+    }
+    const labels=Object.keys(byCat), values=Object.values(byCat);
+    destroy(catChart);
+    $('cat-empty').hidden = values.length>0;
+    if(!values.length) return;
+
+    const COLORS=['#06b6d4','#3b82f6','#10b981','#a855f7','#ef4444','#14b8a6','#eab308','#6366f1','#22c55e','#f97316'];
+    const canvas = $('catChart');
+    canvas.style.cursor='pointer';
+    catChart = new Chart(canvas,{
+      type:'doughnut',
+      data:{ labels, datasets:[{ data:values, backgroundColor: labels.map((_,i)=>COLORS[i%COLORS.length]), borderWidth:0 }]},
+      options:{
+        responsive:true,
+        plugins:{ legend:{ position:'bottom' } },
+        onClick:(evt,els,chart)=>{
+          let idx=null;
+          if(els?.length) idx=els[0].index??els[0].dataIndex;
+          if(idx==null){
+            const pts=chart.getElementsAtEventForMode(evt,'nearest',{intersect:true},true);
+            if(pts.length) idx=pts[0].index??pts[0].dataIndex;
+          }
+          if(idx==null) return;
+          openCategoryTransactions(chart.data.labels[idx], activeYM);
+        }
+      }
+    });
+  }
+
+  function last12Series(){
+    const buckets={};
+    for(const t of all){
+      const ym=(t.date||'').slice(0,7); if(!ym) continue;
+      buckets[ym] ||= {inc:0,exp:0};
+      const v=+t.amount_kd||0;
+      if(isIncome(t.category)) buckets[ym].inc+=v; else buckets[ym].exp+=v;
+    }
+    const keys=Object.keys(buckets).sort();
+    const last=keys.slice(Math.max(0,keys.length-12));
+    return { labels:last, income:last.map(k=>buckets[k].inc), expenses:last.map(k=>buckets[k].exp) };
+  }
+
+  function drawTrend(){
+    const s = last12Series();
+    destroy(trendChart);
+    const hasData = (s.income.some(v=>v>0) || s.expenses.some(v=>v>0));
+    $('trend-empty').hidden = hasData;
+    if(!hasData) return;
+    trendChart = new Chart($('trendChart'),{
+      type:'line',
+      data:{
+        labels: s.labels,
+        datasets:[
+          { label:'Income',   data:s.income,   borderColor:'#10b981', tension:.3, pointRadius:3 },
+          { label:'Expenses', data:s.expenses, borderColor:'#ef4444', tension:.3, pointRadius:3 }
+        ]
+      },
+      options:{ responsive:true, plugins:{ legend:{ display:true } }, scales:{ y:{ beginAtZero:true, title:{display:true, text:'KD'} } } }
+    });
+  }
+
+  /* Top 4 (with caption text) */
+  function drawTop4(){
+    const wrap = $('dashTop4'); if(!wrap) return;
+    $('top4Caption').textContent = `Your four highest spending categories for ${labelForYM2(activeYM)}.`;
+    const rows = all.filter(t => !isIncome(t.category) && (t.date||'').slice(0,7)===activeYM);
+    const byCat = {};
+    rows.forEach(t=> { const k=t.category||'Uncategorized'; byCat[k]=(byCat[k]||0)+(+t.amount_kd||0); });
+    const top4 = Object.entries(byCat).sort((a,b)=> b[1]-a[1]).slice(0,4);
+
+    if (!top4.length){
+      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1">No expenses this month.</div>`;
+      return;
+    }
+    wrap.innerHTML = top4.map(([name,val],i)=>{
+      const hue = 190 + i*16;
+      return `
+        <div class="mini-kpi">
+          <div class="head">
+            <span class="dot" style="background:hsl(${hue} 80% 45%);box-shadow:0 0 0 3px hsl(${hue} 92% 90% / .6)"></span>
+            <div class="title">${esc(name)}</div>
+          </div>
+          <div class="amt">KD ${fmt(val)}</div>
+        </div>`;
+    }).join('');
+  }
+
+    async function loadBudgetsForMonth(ym){
+    // expects your budget API: GET /api/budgets?month=YYYY-MM -> { ok:true, items:[{category, amount_kd}] }
+    const res = await fetch(`/api/budgets?month=${encodeURIComponent(ym)}`, { headers:{Accept:'application/json'} });
+    if(!res.ok) return [];
+    const data = await res.json().catch(()=>({}));
+    if(!data || !data.ok) return [];
+    return Array.isArray(data.items) ? data.items : [];
+  }
+
+  function drawBudgetTop4(){
+    const wrap = $('dashBgtTop4');
+    const cap  = $('bgtTopCaption');
+    if(!wrap || !cap) return;
+
+    // cap text uses the selected month on dashboard
+    cap.textContent = `Top budget usage for ${labelForYM2(activeYM)}.`;
+
+    // Need budgets loaded already into state
+    const items = (window.__dashBudgetsForYM && window.__dashBudgetsForYM[activeYM]) ? window.__dashBudgetsForYM[activeYM] : [];
+    if(!items.length){
+      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1">No budgets for this month.</div>`;
+      return;
+    }
+
+    // spent per category for selected month (expenses only)
+    const spentMap = {};
+    for(const t of all){
+      if(isIncome(t.category)) continue;
+      if((t.date||'').slice(0,7)!==activeYM) continue;
+      const k = t.category || 'Uncategorized';
+      spentMap[k] = (spentMap[k]||0) + (Number(t.amount_kd)||0);
+    }
+
+    // Build usage rows for categories that have a budget
+    const rows = items.map(b=>{
+      const cat = b.category || 'Uncategorized';
+      const allocated = Number(b.amount_kd)||0;
+      const spent = Number(spentMap[cat]||0);
+      const usedPct = allocated>0 ? (spent/allocated) : 0;
+      const over = Math.max(0, spent-allocated);
+      return { cat, allocated, spent, usedPct, over };
+    });
+
+    // Sort by "most used/overused": highest usedPct, then highest spent
+    rows.sort((a,b)=> (b.usedPct-a.usedPct) || (b.spent-a.spent) || a.cat.localeCompare(b.cat));
+
+    const top4 = rows.slice(0,4);
+    if(!top4.length){
+      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1">No budget usage yet.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = top4.map((r,i)=>{
+      const hue = 190 + i*16; // same dashboard hue logic (no new colors)
+      const pct = Math.round(r.usedPct*100);
+      const overTxt = r.over>0 ? ` • Over KD ${fmt(r.over)}` : '';
+      return `
+        <div class="mini-kpi">
+          <div class="head">
+            <span class="dot" style="background:hsl(${hue} 80% 45%);box-shadow:0 0 0 3px hsl(${hue} 92% 90% / .6)"></span>
+            <div class="title">${esc(r.cat)}</div>
+          </div>
+          <div class="amt">${pct}%</div>
+          <div class="muted" style="font-weight:700; display:flex; justify-content:flex-end;">
+            KD ${fmt(r.spent)} / ${fmt(r.allocated)}${overTxt}
+          </div>
+        </div>`;
+    }).join('');
+  }
+  
+    /* ---------- Top 3 most repeated transactions (by description) ---------- */
+  const REPEAT_DAYS = 90; // change if you want (30 / 90 / 365)
+
+  function repeatFromDays(days){
+    if(!days || days === 'all') return { label:'All time', from:'' };
+    const d = new Date(); d.setDate(d.getDate() - Number(days));
+    return { label:`Last ${Number(days)} days`, from: d.toISOString().slice(0,10) };
+  }
+
+  function computeTopRepeated(days = REPEAT_DAYS){
+    const { from } = repeatFromDays(days);
+
+    // Expenses only (same behavior as Transactions page KPI)
+    const rows = all.filter(t=>{
+      if(isIncome(t.category)) return false;
+      if(!from) return true;
+      return (t.date || '') >= from;
+    });
+
+    const map = Object.create(null); // key = normalized description
+    for(const t of rows){
+      const raw = String(t.name || '').trim();
+      if(!raw) continue;
+      const key = raw.toLowerCase();
+      if(!map[key]) map[key] = { name: raw, count: 0, sum: 0 };
+      map[key].count += 1;
+      map[key].sum   += (+t.amount_kd || 0);
+    }
+
+    return Object.values(map)
+      .sort((a,b)=> (b.count - a.count) || (b.sum - a.sum))
+      .slice(0, 3);
+  }
+
+  function drawRepeatedTop3(){
+    const wrap = $('dashRepeatedTop3');
+    const cap  = $('repCaption');
+    if(!wrap || !cap) return;
+
+    const r = repeatFromDays(REPEAT_DAYS);
+    cap.textContent = `Top three repeated transactions — ${r.label.toLowerCase()}.`;
+
+    const top3 = computeTopRepeated(REPEAT_DAYS);
+
+    if(!top3.length){
+      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1">No repeated transactions found.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = top3.map((row,i)=>{
+      const hue = 190 + i*16;
+      return `
+        <div class="mini-kpi">
+          <div class="head">
+            <span class="dot" style="background:hsl(${hue} 80% 45%);box-shadow:0 0 0 3px hsl(${hue} 92% 90% / .6)"></span>
+            <div class="title" title="${esc2(row.name)}">${esc2(row.name)}</div>
+          </div>
+          <div class="amt">${row.count}×</div>
+          <div class="muted" style="font-weight:700; display:flex; justify-content:flex-end;">
+            KD ${fmt(row.sum)} total
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Safer esc for the new Income card (keeps existing esc untouched)
+  const esc2 = (s)=>String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;', "'":'&#39;' }[m]));
+
+  function incomeSource(cat){
+    // "Income: Freelance" -> "Freelance"; "Income" -> "Income"
+    const m = String(cat||'').match(/^income(?::\s*(.+))?$/i);
+    return m ? (m[1] ? m[1] : 'Income') : 'Income';
+  }
+
+  function drawRecentIncome(){
+    const wrap = $('dashIncomeRecent');
+    const cap  = $('incRecentCaption');
+    if(!wrap || !cap) return;
+
+    const incomeAll = all.filter(t => isIncome(t.category));
+    const incomeMonth = incomeAll.filter(t => (t.date||'').slice(0,7) === activeYM);
+
+    const useRows = incomeMonth.length ? incomeMonth : incomeAll;
+    cap.textContent = incomeMonth.length
+      ? `Latest income transactions for ${labelForYM2(activeYM)}.`
+      : `Latest income transactions (all time).`;
+
+    const rows = useRows
+      .slice()
+      .sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (Number(b.id)||0)-(Number(a.id)||0))
+      .slice(0, 6);
+
+    if(!rows.length){
+      wrap.innerHTML = `<div class="empty">No income recorded yet.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = rows.map(t=>{
+      const src = incomeSource(t.category);
+      return `
+        <div class="recent-row">
+          <div class="date">${esc2(t.date||'')}</div>
+          <div class="name" title="${esc2(t.name||'')}">${esc2(t.name||'')}</div>
+          <div class="meta">
+            <span class="src">${esc2(src)}</span>
+            <span class="amt">KD ${fmt(t.amount_kd)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  /* Modal wiring (unchanged) */
+  const catBackdrop=$('catBackdrop'), catClose=$('catClose'), catTbody=$('catTbody');
+  const catTitle=$('catTitle'), catMeta=$('catMeta'), catErr=$('catErr'), catCount=$('catCount'), catMore=$('catMore');
+  const state={ rows:[], shown:0, pageSize:20 };
+  function catOpen(){ catBackdrop.classList.add('open'); catBackdrop.setAttribute('aria-hidden','false'); }
+  function catCloseFn(){ catBackdrop.classList.remove('open'); catBackdrop.setAttribute('aria-hidden','true'); }
+  catClose?.addEventListener('click',catCloseFn);
+  catBackdrop?.addEventListener('click',(e)=>{ if(e.target===catBackdrop) catCloseFn(); });
+  function rowHTML(t){
+    const s=(x)=>String(x||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    return `<tr><td>${t.date||''}</td><td class="col-name" title="${s(t.name)}">${s(t.name)}</td><td class="right">${fmt(t.amount_kd)}</td></tr>`;
+  }
+  function renderNext(){
+    const start=state.shown, end=Math.min(start+state.pageSize, state.rows.length);
+    if(start>=end) return;
+    catTbody.insertAdjacentHTML('beforeend', state.rows.slice(start,end).map(rowHTML).join(''));
+    state.shown=end; catCount.textContent=`${state.shown} shown`;
+    catMore.style.display = state.shown < state.rows.length ? 'inline-block' : 'none';
+  }
+  catMore?.addEventListener('click',renderNext);
+  function openCategoryTransactions(category, ym){
+    state.rows = all.filter(t=>!isIncome(t.category) && t.category===category && (t.date||'').slice(0,7)===ym)
+                    .sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.id||0)-(a.id||0));
+    catTbody.innerHTML=''; state.shown=0;
+    catTitle.textContent=`Transactions — ${category}`;
+    catMeta.textContent=`${category} • ${ym}`;
+    catCount.textContent='0 shown';
+    catErr.style.display = state.rows.length ? 'none' : 'block';
+    catErr.textContent = state.rows.length ? '' : 'No transactions for this category in the selected month.';
+    renderNext(); catOpen();
+  }
+
+  async function init(){
+    await loadAll();
+    monthsFromTxns();
+
+    // Cache budgets per month (so changing months is instant)
+    window.__dashBudgetsForYM = window.__dashBudgetsForYM || {};
+    if(!window.__dashBudgetsForYM[activeYM]){
+      window.__dashBudgetsForYM[activeYM] = await loadBudgetsForMonth(activeYM);
+    }
+
+    drawHero();
+    drawDonut();
+    drawTrend();
+    drawTop4();
+    drawRecentIncome();
+    drawBudgetTop4();
+    drawRepeatedTop3();
+  }
+
+  init().then(()=>{
+    $('selYM')?.addEventListener('change', async ()=>{
+      activeYM = $('selYM').value;
+
+      window.__dashBudgetsForYM = window.__dashBudgetsForYM || {};
+      if(!window.__dashBudgetsForYM[activeYM]){
+        window.__dashBudgetsForYM[activeYM] = await loadBudgetsForMonth(activeYM);
+      }
+
+      drawHero(); 
+      drawDonut(); 
+      drawTop4();
+      drawRecentIncome(); 
+      drawBudgetTop4();
+      drawRepeatedTop3();
+    });
+  }).catch(console.error);
+})();
+</script>
+{% endblock %}
+
+drawRecentIncome();

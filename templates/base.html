@@ -1,0 +1,327 @@
+<!-- templates/base.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Personal Finance{% endblock %}</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+
+  {% block head_scripts %}{% endblock %}
+
+  <style>
+    :root{
+      --bg:#f7f9fc; --surface:#fff; --surface-2:#f3f6fb; --border:#e5e7eb; --shadow:0 4px 14px rgba(15,23,42,.06);
+      --text:#0f172a; --muted:#64748b;
+      --brand:#3b82f6; --brand-600:#2563eb; --brand-50:#eef5ff;
+      --success:#16a34a; --danger:#ef4444; --warning:#f59e0b;
+      --radius:14px; --pad:14px; --control-h:44px;
+    }
+    html,body{height:100%}
+    body{
+      margin:0; font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;
+      color:var(--text); background:var(--bg);
+    }
+    *,*:before,*:after{box-sizing:border-box}
+
+    /* -------- Top bar -------- */
+    .topbar{
+      position:sticky; top:0; z-index:900;
+      display:flex; align-items:center; justify-content:space-between;
+      height:64px; padding:0 14px 0 10px;
+      background:#fff; border-bottom:1px solid var(--border);
+    }
+    .topbar-left{display:flex;align-items:center;gap:10px}
+    .logo-badge{
+      width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;
+      background:linear-gradient(135deg,var(--brand),var(--brand-600));
+      box-shadow:0 2px 8px rgba(37,99,235,.25);
+    }
+    .app-name{font-weight:800;letter-spacing:.2px;font-size:18px}
+    .topbar-right{display:flex;align-items:center;gap:8px}
+    .icon-btn{
+      width:40px;height:40px;border-radius:10px;border:1px solid var(--border);
+      background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    }
+    .icon-btn:hover{background:var(--brand-50);border-color:#c7d2fe}
+    .sr-only{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+
+    /* -------- Content shell -------- */
+    main.content{padding: 10px 18px 28px; max-width:1200px; margin:0 auto}
+
+    /* Cards / buttons / inputs */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--pad);box-shadow:var(--shadow)}
+    h1,h2{margin:6px 0 10px;letter-spacing:.2px} h1{font-size:28px} h2{font-size:18px;color:#0b1220}
+    .btn{height:var(--control-h);display:inline-flex;align-items:center;gap:8px;padding:0 16px;font-weight:700;border-radius:12px;border:0;cursor:pointer}
+    .btn.primary{background:var(--brand);color:#fff}
+    .btn.ghost{background:#fff;border:1px solid var(--border);color:#0f172a}
+    .btn.danger{background:var(--danger);color:#fff}
+    input,select,textarea{
+      height:var(--control-h);border-radius:12px;border:1px solid var(--border);
+      background:#fff;padding:0 12px;color:var(--text);width:100%;
+    }
+    textarea{min-height:96px;padding:12px}
+    input:focus-visible,select:focus-visible,textarea:focus-visible{
+      outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(59,130,246,.15);
+    }
+
+    /* Tables */
+    .table-wrap{overflow:auto}
+    table{width:100%;border-collapse:collapse}
+    thead th{
+      position:sticky;top:0;text-align:left;background:#fff;z-index:1;
+      font-size:12px;color:var(--muted);border-bottom:1px solid var(--border);padding:10px 8px;
+    }
+    table thead th.right{text-align:right}
+    tbody td{padding:12px 8px;border-bottom:1px dashed var(--border);vertical-align:middle}
+    td.right{text-align:right;font-variant-numeric:tabular-nums}
+    tbody tr:hover{background:#f5f8ff}
+
+    .badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:24px;font-size:12px;border:1px solid var(--border);background:var(--surface-2);color:#0f172a}
+    .badge.green{background:#ecfdf5;color:#065f46;border-color:#bbf7d0}
+    .badge.red{background:#fef2f2;color:#991b1b;border-color:#fecaca}
+    .badge.blue{background:#eef6ff;color:#1d4ed8;border-color:#bfdbfe}
+    .amt.pos{color:var(--success);font-weight:700}
+    .amt.neg{color:var(--danger);font-weight:700}
+
+    .flash{position:fixed;right:16px;top:16px;background:#fff;border:1px solid var(--border);
+           color:#0f172a;border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
+    .flash.success{border-color:#c7f9d4;background:#f0fff6}
+    .flash.danger{border-color:#ffd1d1;background:#fff5f5}
+
+    /* -------- Right overlay drawer -------- */
+    .drawer-backdrop{
+      position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);
+      opacity:0;pointer-events:none;transition:opacity .18s ease;z-index:950;
+    }
+    .drawer-backdrop.open{opacity:1;pointer-events:auto}
+    aside.sidebar-drawer{
+      position:fixed;top:0;right:0;height:100vh;width:min(320px,92vw);background:#fff;
+      border-left:1px solid var(--border);box-shadow:-8px 0 20px rgba(2,6,23,.08);
+      transform:translateX(100%);transition:transform .24s ease;z-index:960;
+      display:flex;flex-direction:column;
+    }
+    aside.sidebar-drawer.open{transform:translateX(0)}
+    body.no-scroll{overflow:hidden}
+
+    .sd-header{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--border)}
+    .sd-user{
+      width:38px;height:38px;border-radius:999px;background:#eef2ff;display:grid;place-items:center;font-weight:800;color:#475569
+    }
+    .sd-hello{display:flex;flex-direction:column}
+    .sd-hello .hi{font-weight:800}
+    .sd-hello .sub{color:var(--muted);font-size:12.5px}
+
+    nav.sd-nav{padding:10px 10px 18px 10px}
+    .sd-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+    .sd-link{
+      display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;
+      color:#0f172a;text-decoration:none;font-weight:700;border:1px solid transparent;
+    }
+    .sd-link:hover{background:var(--brand-50);color:var(--brand-600)}
+    .sd-link.active{background:var(--brand);color:#fff;border-color:transparent}
+    .sd-ic{width:22px;height:22px;flex:0 0 22px;color:currentColor}
+
+    .sd-foot{margin-top:auto;padding:12px;border-top:1px solid var(--border);color:var(--muted);font-size:12.5px}
+
+    @media (prefers-reduced-motion:reduce){
+      .drawer-backdrop,.sidebar-drawer{transition:none}
+    }
+
+    /* Utility */
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .muted{color:var(--muted)}
+  </style>
+
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-badge" aria-hidden="true">
+        <!-- spark logo -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5L12 3z" fill="currentColor" opacity=".92"/>
+        </svg>
+      </div>
+      <span class="app-name">Personal Finance</span>
+    </div>
+    <div class="topbar-right">
+      {% block topbar_actions %}{% endblock %}
+      <!-- Drawer toggle (right) -->
+      <button id="drawerOpen" class="icon-btn" aria-label="Open navigation" aria-controls="sideDrawer" aria-expanded="false">
+        <!-- grid icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main content -->
+  <main class="content">
+    {% with msgs = get_flashed_messages(with_categories=True) %}
+      {% if msgs %}
+        {% for cat, msg in msgs %}
+          <div class="flash {{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Right overlay drawer + backdrop -->
+  <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+  <aside id="sideDrawer" class="sidebar-drawer" role="dialog" aria-modal="true" aria-labelledby="sdTitle" aria-hidden="true">
+    <div class="sd-header">
+      <div class="sd-user">👤</div>
+      <div class="sd-hello">
+        <div id="sdTitle" class="hi">Welcome</div>
+        <div class="sub">Have a nice day</div>
+      </div>
+      <button id="drawerClose" class="icon-btn" style="margin-left:auto" aria-label="Close navigation">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+      </button>
+    </div>
+
+    <nav class="sd-nav">
+      <ul class="sd-list">
+        <li>
+          <a class="sd-link {{ 'active' if request.endpoint=='dashboard' else '' }}" href="{{ url_for('dashboard') }}">
+            <svg class="sd-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M4 13h6V4H4v9zm10 7h6V4h-6v16zM4 20h6v-5H4v5z"/></svg>
+            Dashboard
+          </a>
+        </li>
+        <li>
+          <a class="sd-link {{ 'active' if request.endpoint=='income' else '' }}" href="{{ url_for('income') }}">
+            <svg class="sd-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M7 14l5-5 5 5H7zM5 18h14v2H5z"/></svg>
+            Income
+          </a>
+        </li>
+        <li>
+          <a class="sd-link {{ 'active' if request.endpoint=='expenses' else '' }}" href="{{ url_for('expenses') }}">
+            <svg class="sd-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18v2H3V7zm2 4h14v8H5v-8zm2 2v4h10v-4H7z"/></svg>
+            Expenses
+          </a>
+        </li>
+        <li>
+          <a class="sd-link {{ 'active' if request.endpoint=='budget' else '' }}" href="{{ url_for('budget') }}">
+            <svg class="sd-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M21 7H3v10h18V7zm-2 2v6H5V9h14zM7 11h6v2H7z"/></svg>
+            Budget
+          </a>
+        </li>
+        <li>
+          <a class="sd-link {{ 'active' if request.endpoint=='transactions' else '' }}" href="{{ url_for('transactions') }}">
+            <svg class="sd-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h12l4 4v12H4V4zm12 0v4h4"/></svg>
+            Transactions
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="sd-foot">v1 · Personal Finance</div>
+  </aside>
+
+  <script>
+    (function () {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      const token = meta ? meta.getAttribute('content') : null;
+      if (!token) return;
+
+      // 1) Auto-add CSRF header to non-GET fetch() requests
+      const _fetch = window.fetch;
+      window.fetch = function (input, init) {
+        init = init || {};
+        const method = (init.method || 'GET').toUpperCase();
+
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRFToken')) headers.set('X-CSRFToken', token);
+          init.headers = headers;
+          // (optional) ensure cookies/session are sent when needed
+          if (!init.credentials) init.credentials = 'same-origin';
+        }
+        return _fetch(input, init);
+      };
+
+      // 2) Auto-inject hidden csrf_token field into POST forms
+      document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form || !form.method) return;
+        if (form.method.toLowerCase() !== 'post') return;
+
+        if (!form.querySelector('input[name="csrf_token"]')) {
+          const inp = document.createElement('input');
+          inp.type = 'hidden';
+          inp.name = 'csrf_token';
+          inp.value = token;
+          form.appendChild(inp);
+        }
+      }, true);
+      
+      // ALSO: cover programmatic form.submit() (doesn't trigger submit event)
+      const _submit = HTMLFormElement.prototype.submit;
+      HTMLFormElement.prototype.submit = function () {
+        try {
+          const m = (this.method || '').toLowerCase();
+          if (m === 'post' && !this.querySelector('input[name="csrf_token"]')) {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'csrf_token';
+            inp.value = token;
+            this.appendChild(inp);
+          }
+        } catch (e) {}
+        return _submit.call(this);
+      };
+
+    })();
+  </script>
+  
+  {% block body_scripts %}{% endblock %}
+
+  <script>
+    (function(){
+      const drawer = document.getElementById('sideDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      const openBtn = document.getElementById('drawerOpen');
+      const closeBtn = document.getElementById('drawerClose');
+
+      function openDrawer(){
+        drawer.classList.add('open');
+        backdrop.classList.add('open');
+        drawer.setAttribute('aria-hidden','false');
+        backdrop.setAttribute('aria-hidden','false');
+        openBtn.setAttribute('aria-expanded','true');
+        document.body.classList.add('no-scroll');
+        // focus the close button for accessibility
+        closeBtn && closeBtn.focus();
+      }
+      function closeDrawer(){
+        drawer.classList.remove('open');
+        backdrop.classList.remove('open');
+        drawer.setAttribute('aria-hidden','true');
+        backdrop.setAttribute('aria-hidden','true');
+        openBtn.setAttribute('aria-expanded','false');
+        document.body.classList.remove('no-scroll');
+        openBtn && openBtn.focus();
+      }
+
+      openBtn?.addEventListener('click', openDrawer);
+      closeBtn?.addEventListener('click', closeDrawer);
+      backdrop?.addEventListener('click', closeDrawer);
+      // ESC to close
+      document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeDrawer(); });
+
+      // Close after navigation (so back/forward feels clean)
+      document.querySelectorAll('.sd-link').forEach(a=>{
+        a.addEventListener('click', closeDrawer);
+      });
+    })();
+  </script>
+</body>
+</html>
