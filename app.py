@@ -34,20 +34,25 @@ except Exception:  # pragma: no cover
 # -----------------------------------------------------------------------------
 load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env", override=True)
 
-APP_DISPLAY_NAME = "Personal Finance"
+APP_DISPLAY_NAME = "Demo Personal Finance"
 
 def create_app():
     app = Flask(__name__)
-
     app.config["APP_DISPLAY_NAME"] = APP_DISPLAY_NAME
 
-    BASE_DIR = Path(__file__).resolve().parent
-    DEMO_DB_PATH = BASE_DIR / "demo_data" / "expenses_demo.db"
+    base_dir = Path(__file__).resolve().parent
+    demo_db_path = base_dir / "demo_data" / "expenses_demo.db"
 
-    app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv(
-        "DATABASE_URL",
-        f"sqlite:///{DEMO_DB_PATH}"
-    )
+    db_env = (os.getenv("DATABASE_URL") or "").strip()
+
+    if db_env:
+        # If user provided a plain path, convert it to sqlite URL
+        if "://" not in db_env:
+            app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{Path(db_env).expanduser().resolve()}"
+        else:
+            app.config["SQLALCHEMY_DATABASE_URI"] = db_env
+    else:
+        app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{demo_db_path}"
 
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-not-for-production")  # ideally from .env

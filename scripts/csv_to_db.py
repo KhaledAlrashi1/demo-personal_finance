@@ -2,7 +2,7 @@ import csv
 import sqlite3
 from pathlib import Path
 
-CSV_PATH = Path("demo_data/demo_transactions.csv")          # <-- your csv
+CSV_PATH = Path("demo_data/demo_transactions.csv")          # <-- the csv
 DB_PATH  = Path("demo_data/expenses_demo.db")               # <-- output db
 
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
